@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import json
 import os
 import shlex
 import subprocess
@@ -230,6 +231,30 @@ def run_dem(cfg: DemConfig) -> None:
     record_dem_source(cfg)
 
 
+def register_sectors(path: Path) -> None:
+    """Register supplied WGS84 polygons, never invent sector boundaries."""
+    features = json.loads(path.read_text(encoding="utf-8-sig"))["features"]
+    expected = {"gulshan_e_iqbal", "gulistan_e_jauhar"}
+    names = [f["properties"]["name"] for f in features]
+    if len(names) != 2 or set(names) != expected:
+        raise ValueError(f"Expected exactly these two sector names: {expected}")
+    with connect() as conn:
+        for feature in features:
+            name = feature["properties"]["name"]
+            geometry = feature["geometry"]
+            if geometry["type"] != "Polygon":
+                raise ValueError(f"{name}: expected a WGS84 Polygon")
+            row = conn.execute("""WITH g AS (SELECT ST_SetSRID(ST_GeomFromGeoJSON(%s),4326) AS geom)
+                SELECT ST_IsValid(g.geom) AND NOT ST_IsEmpty(g.geom) AND ST_Covers(a.geom,g.geom)
+                FROM g CROSS JOIN flood.aoi a WHERE a.name='gulshan_jauhar'""",
+                (json.dumps(geometry),)).fetchone()
+            if not row or not row[0]:
+                raise ValueError(f"{name}: invalid polygon or outside shared domain")
+            conn.execute("""INSERT INTO flood.aoi(name,geom) VALUES (%s,ST_SetSRID(ST_GeomFromGeoJSON(%s),4326))
+                ON CONFLICT(name) DO UPDATE SET geom=EXCLUDED.geom""", (name,json.dumps(geometry)))
+    log.info("Registered both supplied reporting sectors")
+
+
 # =========================================================================== rainfall
 STATION_UPSERT = """
 INSERT INTO flood.rainfall_station (station_id, name, geom)
@@ -299,6 +324,9 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--compose-service", default="db")
     d.add_argument("--source-label", default="NASA SRTM")
 
+    a = sub.add_parser("sectors", help="Register original reporting polygons from GeoJSON")
+    a.add_argument("--geojson", required=True, type=Path)
+
     r = sub.add_parser("rainfall", help="Ingest historical rainfall CSV")
     r.add_argument("--csv", type=Path, required=True)
     r.add_argument("--source", default="unspecified")
@@ -325,6 +353,8 @@ def main() -> None:
                 source_label=args.source_label,
             )
         )
+    elif args.cmd == "sectors":
+        register_sectors(args.geojson)
     else:
         run_rainfall(args.csv, args.source)
 

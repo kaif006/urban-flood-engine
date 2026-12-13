@@ -55,3 +55,10 @@ data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+
+# Local backup and generated files
+/unity-backup/
+/unity/*.csproj
+/unity/*.slnx
+.env
+*.dump

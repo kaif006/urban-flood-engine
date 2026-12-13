@@ -1,5 +1,7 @@
 # urban-flood-engine
 A 3D topological urban flood simulator for Karachi, built with ASP.NET Core, PostGIS, and Unity.
+ 
+For evaluation setup and original reporting polygon recovery, see [SETUP-EVALUATION.md](SETUP-EVALUATION.md).
 
 ## Unity project
 
@@ -56,3 +58,8 @@ To regenerate the batches, install osmium, rasterio, and Shapely 2.1 or newer an
 python unity/tools/prepare_osm_coverage.py /path/to/pakistan-latest.osm.pbf \
   unity/Assets/FloodTwin/Resources/FloodTwin/CityCoverage
 ```
+
+## Rainfall scenario endpoint
+
+`GET /api/v1/domains/gulshan_jauhar/scenario?rainfallMm=100&durationHours=2&runoffCoefficient=0.8&drainageCapacityMmPerHour=5`
+routes scenario runoff over the D8 result and returns routed volume, mean discharge, depression depth and ponded depth per cell, plus the largest ponds. It is a screening estimate, not a hydrodynamic simulation. See `docs/rainfall-scenario.md`.
