@@ -4,7 +4,8 @@ namespace FloodEngine.Api.Terrain;
 
 internal sealed class PostgisSectorReader(NpgsqlDataSource dataSource)
 {
-    private static readonly string[] SectorIds = ["gulshan_e_iqbal", "gulistan_e_jauhar"];
+    private static readonly string[] SectorIds =
+    ["gulshan_jauhar"];
 
     private const string ReadMasks = """
         SELECT sector.name, ARRAY(

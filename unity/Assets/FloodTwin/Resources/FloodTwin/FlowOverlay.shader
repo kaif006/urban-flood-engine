@@ -6,6 +6,8 @@ Shader "FloodTwin/FlowOverlay"
         _GridSize ("Grid width and depth in metres", Vector) = (1, 1, 0, 0)
         _Sector ("Selected sector", Float) = 0
         _Hotspots ("Hotspot filter enabled", Float) = 0
+        _Ponded ("Scenario ponded depth", 2D) = "black" {}
+        _ShowPonded ("Show scenario ponds", Float) = 0
     }
 
     SubShader
@@ -21,11 +23,14 @@ Shader "FloodTwin/FlowOverlay"
 
             TEXTURE2D(_Overlay);
             SAMPLER(sampler_Overlay);
+            TEXTURE2D(_Ponded);
+            SAMPLER(sampler_Ponded);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _GridSize;
                 float _Sector;
                 float _Hotspots;
+                float _ShowPonded;
             CBUFFER_END
 
             struct Attributes
@@ -61,7 +66,19 @@ Shader "FloodTwin/FlowOverlay"
                 half selected = _Sector < 0.5 ? 1.0 : (_Sector < 1.5 ? data.g : data.b);
                 if (_Hotspots > 0.5)
                     selected *= step(0.75, data.a);
-                return half4(lerp(half3(0.10, 0.12, 0.14), color, selected), 1.0);
+                half3 result = lerp(half3(0.10, 0.12, 0.14), color, selected);
+
+                // Scenario ponds: red channel is depth (0 to 3 m or more). Not tied to the hotspot filter.
+                half pondDepth = SAMPLE_TEXTURE2D(_Ponded, sampler_Ponded, input.gridUV).r;
+                if (_ShowPonded > 0.5 && pondDepth > 0.001)
+                {
+                    half3 shallow = half3(1.0, 0.60, 0.75);
+                    half3 deep = half3(0.75, 0.0, 0.30);
+                    half sectorMask = _Sector < 0.5 ? 1.0 : (_Sector < 1.5 ? data.g : data.b);
+                    result = lerp(result, lerp(shallow, deep, pondDepth), sectorMask);
+                }
+
+                return half4(result, 1.0);
             }
             ENDHLSL
         }

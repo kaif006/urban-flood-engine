@@ -169,6 +169,7 @@ namespace FloodTwin
             overlay.DrawControls();
             if (overlay.DrawHotspots() is FlowHotspot hotspot)
                 FocusHotspot(hotspot);
+            overlay.DrawScenario();
             if (city != null)
                 city.DrawControls();
 
@@ -184,6 +185,8 @@ namespace FloodTwin
                     GUILayout.Label($"D8 {flow.Direction[inspected]}  ·  {count:N0} contributing cells", DemoHud.Caption);
                 else
                     GUILayout.Label("Flow data is unavailable for this cell.", DemoHud.Caption);
+                if (overlay.PondedDepthAt(inspected) is float ponded && ponded >= ScenarioLayer.MinVisibleDepthM)
+                    GUILayout.Label($"Scenario ponded depth {ponded:0.00} m", DemoHud.Caption);
             }
             DemoHud.Section("Map controls");
             if (GUILayout.Button("Reset view  [R]", DemoHud.Button))

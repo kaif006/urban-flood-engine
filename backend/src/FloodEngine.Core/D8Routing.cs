@@ -5,7 +5,8 @@ public enum D8Direction { None, N, NE, E, SE, S, SW, W, NW }
 /// <summary>Row-major outputs. Null marks NoData. Counts include the cell itself.</summary>
 public sealed record D8Result(
     IReadOnlyList<D8Direction?> Directions,
-    IReadOnlyList<int?> ContributingCellCounts);
+    IReadOnlyList<int?> ContributingCellCounts,
+    IReadOnlyList<double?> FilledElevationM);
 
 public static class D8Routing
 {
@@ -72,7 +73,10 @@ public static class D8Routing
                 receivers[cell] = GetNeighbor(cell, direction, rows, columns);
         }
 
-        return new D8Result(Array.AsReadOnly(directions), Array.AsReadOnly(Accumulate(directions, receivers)));
+        return new D8Result(
+            Array.AsReadOnly(directions),
+            Array.AsReadOnly(Accumulate(directions, receivers)),
+            Array.AsReadOnly(surface));
     }
 
     private static void FillDepressions(int rows, int columns, double?[] surface, int[] flatDirections)
@@ -152,6 +156,17 @@ public static class D8Routing
         if (processed != valid)
             throw new InvalidOperationException("D8 routing contains a cycle.");
         return counts;
+    }
+
+    /// <summary>Index of the cell that receives flow from <paramref name="cell"/>, or -1 for none.</summary>
+    public static int GetReceiver(int cell, D8Direction direction, int rows, int columns)
+    {
+        if (direction == D8Direction.None)
+            return -1;
+        for (int step = 0; step < Neighbors.Length; step++)
+            if (Neighbors[step].Direction == direction)
+                return GetNeighbor(cell, step, rows, columns);
+        return -1;
     }
 
     private static int GetNeighbor(int cell, int step, int rows, int columns)
